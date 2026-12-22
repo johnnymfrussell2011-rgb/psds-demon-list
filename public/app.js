@@ -136,6 +136,9 @@ function route() {
   const k = location.hash.slice(1), i = k.startsWith('level-') ? L.findIndex(l => slug(l.name) === k.slice(6)) : -1, stats = k === 'stats' || k.startsWith('player-');
   const html = i >= 0 ? levelPage(L[i], i) : stats ? statsPage(k) : k === 'account' ? accountPage() : k === 'mods' ? modsPage()
     : k === 'login-failed' ? `<div class="box"><h2 class="rh">Login didn't work</h2><p class="rh">Discord didn't let us in. Try it again.</p><p class="rh">${loginBtn('Try again')}</p></div>`
+    : k === 'login-expired' ? `<div class="box"><h2 class="rh">Login was cancelled or ran out of time</h2><p class="rh">Start again from here.</p><p class="rh">${loginBtn('Try again')}</p></div>`
+    : k === 'login-secret' ? '<div class="box"><h2 class="rh">The Discord secret is wrong</h2><p class="rh">The owner needs to copy the Client Secret from Discord into Cloudflare again.</p></div>'
+    : k === 'login-id' ? '<div class="box"><h2 class="rh">That\'s the Client ID, not the secret</h2><p class="rh">The owner needs to copy the Client Secret from Discord into Cloudflare.</p></div>'
     : k === 'login-setup' ? '<div class="box"><h2 class="rh">Login isn\'t set up yet</h2><p class="rh">The owner still has to add the Discord keys.</p></div>' : '';
   $('home').hidden = !!html; $('page').innerHTML = html;
   const cur = stats ? 't2' : k === 'mods' ? 't3' : k === 'account' ? '' : 't1';

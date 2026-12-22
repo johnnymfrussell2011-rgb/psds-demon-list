@@ -1,0 +1,26 @@
+{
+  "name": "psds-demon-list",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "DISCORD_CLIENT_ID": {
+        "description": "From your app on the [Discord developer site](https://discord.com/developers/applications), under **OAuth2**."
+      },
+      "DISCORD_CLIENT_SECRET": {
+        "description": "Same page, under **Client Secret**. Keep it private."
+      },
+      "DB": {
+        "description": "Stores the list, accounts and records."
+      }
+    }
+  }
+}

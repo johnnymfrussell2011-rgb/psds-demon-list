@@ -4,6 +4,8 @@
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/auth/*"] },
+  // the ID is public; the secret is only stored in Cloudflare
+  "vars": { "DISCORD_CLIENT_ID": "1585059276827922474" },
   "d1_databases": [
     // no id here: Cloudflare makes the database on the first deploy and keeps using it
     { "binding": "DB", "database_name": "psds-demon-list" }

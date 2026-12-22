@@ -1,0 +1,9 @@
+export const SCHEMA = [
+  // the whole list is one document with a version, so two people can't overwrite each other
+  `CREATE TABLE IF NOT EXISTS doc (key TEXT PRIMARY KEY, val TEXT NOT NULL, ver INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, avatar TEXT, player TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS one_owner ON users (role) WHERE role = 'owner'`,
+  `CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, user TEXT NOT NULL, expires INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS subs (id INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT NOT NULL, player TEXT NOT NULL, level TEXT NOT NULL, level_name TEXT NOT NULL, video TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'waiting', by TEXT NOT NULL DEFAULT '', t INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT NOT NULL, what TEXT NOT NULL, t INTEGER NOT NULL)`,
+];

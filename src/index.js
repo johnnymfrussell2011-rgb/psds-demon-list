@@ -48,10 +48,16 @@ async function login(url, env) {
 
 async function callback(req, url, env, db) {
   const clear = setCookie(url, 'psds_state', '', 0), state = cookie(req, 'psds_state'), code = url.searchParams.get('code');
-  if (!code || !state || state !== url.searchParams.get('state')) return go('/#login-failed', [clear]);
+  if (!code || !state || state !== url.searchParams.get('state')) return go('/#login-expired', [clear]);
+  const secret = (env.DISCORD_CLIENT_SECRET || '').trim();
+  if (secret === env.DISCORD_CLIENT_ID) return go('/#login-id', [clear]);
   const api = env.DISCORD_API || 'https://discord.com/api/v10';
-  const tr = await fetch(api + '/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, client_secret: env.DISCORD_CLIENT_SECRET, grant_type: 'authorization_code', code, redirect_uri: url.origin + '/auth/callback' }) });
-  if (!tr.ok) { console.error('discord token', tr.status); return go('/#login-failed', [clear]); }
+  const tr = await fetch(api + '/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, client_secret: secret, grant_type: 'authorization_code', code, redirect_uri: url.origin + '/auth/callback' }) });
+  if (!tr.ok) {
+    const why = (await tr.json().catch(() => ({}))).error;
+    console.error('discord token', tr.status, why);
+    return go(why === 'invalid_client' ? '/#login-secret' : '/#login-failed', [clear]);
+  }
   const { access_token } = await tr.json();
   const ur = await fetch(api + '/users/@me', { headers: { authorization: 'Bearer ' + access_token } });
   if (!ur.ok) return go('/#login-failed', [clear]);

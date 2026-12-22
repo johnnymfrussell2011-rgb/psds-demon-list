@@ -137,7 +137,8 @@ function route() {
   const html = i >= 0 ? levelPage(L[i], i) : stats ? statsPage(k) : k === 'account' ? accountPage() : k === 'mods' ? modsPage()
     : k === 'login-failed' ? `<div class="box"><h2 class="rh">Login didn't work</h2><p class="rh">Discord didn't let us in. Try it again.</p><p class="rh">${loginBtn('Try again')}</p></div>`
     : k === 'login-expired' ? `<div class="box"><h2 class="rh">Login was cancelled or ran out of time</h2><p class="rh">Start again from here.</p><p class="rh">${loginBtn('Try again')}</p></div>`
-    : k === 'login-secret' ? '<div class="box"><h2 class="rh">The Discord secret is wrong</h2><p class="rh">The owner needs to copy the Client Secret from Discord into Cloudflare again.</p></div>'
+    : k === 'login-secret' ? `<div class="box"><h2 class="rh">The Discord secret is out of date</h2><p class="rh">It looks like a real secret, but Discord turned it down. It may be an old one, or from a different Discord app.</p><p class="rh">If you just changed it, try again.</p><p class="rh">${loginBtn('Try again')}</p></div>`
+    : k === 'login-paste' ? `<div class="box"><h2 class="rh">That isn't a Discord secret</h2><p class="rh">What got pasted into Cloudflare is the wrong length. Copy the Client Secret from Discord again.</p><p class="rh">If you just changed it, try again.</p><p class="rh">${loginBtn('Try again')}</p></div>`
     : k === 'login-id' ? '<div class="box"><h2 class="rh">That\'s the Client ID, not the secret</h2><p class="rh">The owner needs to copy the Client Secret from Discord into Cloudflare.</p></div>'
     : k === 'login-setup' ? '<div class="box"><h2 class="rh">Login isn\'t set up yet</h2><p class="rh">The owner still has to add the Discord keys.</p></div>' : '';
   $('home').hidden = !!html; $('page').innerHTML = html;

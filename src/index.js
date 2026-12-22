@@ -56,7 +56,8 @@ async function callback(req, url, env, db) {
   if (!tr.ok) {
     const why = (await tr.json().catch(() => ({}))).error;
     console.error('discord token', tr.status, why);
-    return go(why === 'invalid_client' ? '/#login-secret' : '/#login-failed', [clear]);
+    // real Discord secrets are 32 characters, so anything else is a bad paste
+    return go(why !== 'invalid_client' ? '/#login-failed' : /^[\w-]{32}$/.test(secret) ? '/#login-secret' : '/#login-paste', [clear]);
   }
   const { access_token } = await tr.json();
   const ur = await fetch(api + '/users/@me', { headers: { authorization: 'Bearer ' + access_token } });

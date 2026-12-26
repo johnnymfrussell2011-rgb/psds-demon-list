@@ -5,7 +5,8 @@ const DISCORD = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width
 let S = null, L = [], undo = [], edit = false, q = '', view = null, msg = '', busy = false, staff = null, mine = null;
 
 const role = () => S.me?.role || '', full = () => role() === 'owner' || role() === 'mod';
-const pts = i => L.length - i;
+// the main list stops at #50; everything below that is legacy and worth no points
+const CAP = 50, pts = i => Math.max(0, Math.min(L.length, CAP) - i);
 const link = u => /^https:\/\/[^\s"<>]+$/.test(u || '');
 const ytId = u => (u || '').match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/)?.[1];
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
@@ -60,8 +61,8 @@ const change = f => { undo.push(JSON.stringify(L)); f(); msg = ''; stash(); draw
 const move = (i, to) => { to = Math.max(0, Math.min(L.length - 1, to)); if (to !== i) change(() => L.splice(to, 0, L.splice(i, 1)[0])); else draw(); };
 
 function shell() {
-  $('app').innerHTML = `<nav class="band"><div class="in"><a class="logo" href="#list">PSDS</a><div class="tabs"><a href="#list" id="t1">Demon list</a><a href="#stats" id="t2">Stats viewer</a><a href="#mods" id="t3">Mods</a></div><span id="who"></span></div></nav>
-<main class="main band"><div class="in cols" id="cols"><div><div id="home"><input id="q" type="search" placeholder="Search levels" aria-label="Search levels"><div id="addbox"></div><ol id="list"></ol><p class="note" id="none" hidden>No levels match.</p></div><div id="page"></div></div>
+  $('app').innerHTML = `<nav class="band"><div class="in"><a class="logo" href="#list">PSDS</a><div class="tabs"><a href="#list" id="t1">Demon list</a><a href="#legacy" id="t4">Legacy</a><a href="#stats" id="t2">Stats viewer</a><a href="#mods" id="t3">Mods</a></div><span id="who"></span></div></nav>
+<main class="main band"><div class="in cols" id="cols"><div><div id="home"><div class="box" id="lgb" hidden><h2 class="rh">Legacy list</h2><p class="rh">Demons that got pushed past #${CAP}. They keep their records but aren't worth points anymore.</p></div><input id="q" type="search" placeholder="Search levels" aria-label="Search levels"><div id="addbox"></div><ol id="list"></ol><p class="note" id="none" hidden>No levels match.</p></div><div id="page"></div></div>
 <aside id="side"></aside></div><p class="foot">Level pictures come from the community Level Thumbnails project. Showcases belong to their YouTube channels.</p></main>
 <div class="save band" id="save" hidden><div class="in"><span id="st" role="status"></span><button class="b ghost" id="un">Undo</button><button class="b ghost" id="no">Cancel</button><button class="b" id="ok">Save</button></div></div>`;
   $('q').oninput = e => { q = e.target.value.trim().toLowerCase(); draw(); };
@@ -81,20 +82,25 @@ function sidebar() {
     + box('Stats viewer', '<p>See who has the most points and everything they\'ve beaten.</p><a class="b" href="#stats">Open the stats viewer</a>')
     + box('Top players', board().slice(0, 3).map((o, i) => `<p><b>#${i + 1}</b> <a href="#player-${slug(o.p)}">${esc(o.p)}</a> ${o.t}</p>`).join('') || '<p>Nobody yet.</p>')
     + box('List mods', S.staff.map(m => `<p><b>${esc(m.name)}</b>${m.role === 'mod' ? '' : ` (${esc(m.role)})`}</p>`).join('') || '<p>No mods yet.</p>')
-    + box('How points work', `<p>#1 is worth ${L.length} points and the last demon is worth 1. Everyone who beats a demon gets all of its points.</p><p>Names go in the order people beat the level, so the first name is the first victor.</p>`);
+    + box('How points work', `<p>#1 is worth ${pts(0)} points and the last demon on the main list is worth 1. Everyone who beats a demon gets all of its points.</p><p>Demons past #${CAP} go to the legacy list and are worth 0.</p><p>Names go in the order people beat the level, so the first name is the first victor.</p>`);
   const e = $('e'); if (e) e.onclick = () => { edit = true; msg = ''; if (location.hash.length > 1 && location.hash !== '#list') location.hash = 'list'; draw(); };
 }
 
 function draw() {
   sidebar(); route();
-  const show = L.map((l, i) => [l, i]).filter(([l]) => !q || l.name.toLowerCase().includes(q));
+  // editing and searching cover both lists; otherwise each tab shows its own
+  const leg = location.hash === '#legacy' && !edit;
+  const show = L.map((l, i) => [l, i]).filter(([l, i]) => q ? l.name.toLowerCase().includes(q) : edit || (i >= CAP) === leg);
+  const cut = j => show[j][1] >= CAP && (!leg || q) && (!j || show[j - 1][1] < CAP) ? '<li><h2 class="rh">Legacy list</h2></li>' : '';
+  $('lgb').hidden = !leg;
   $('side').hidden = edit; $('cols').style.gridTemplateColumns = edit ? 'minmax(0,1fr)' : ''; $('none').hidden = show.length > 0;
+  $('none').textContent = q || !leg ? 'No levels match.' : `Nothing here yet. The list has ${L.length} demons, and a demon moves here when it drops below #${CAP}.`;
   $('list').innerHTML = show.map(([l, i]) => {
     const by = `<label class="w">Beaten by, first one first<input id="b${i}" data-k="by" value="${esc(l.by.join(', '))}"></label>`, vid = `<label class="w">Video link<input id="v${i}" data-k="video" placeholder="https://" value="${esc(l.video)}"></label>`;
     if (edit && !full()) return `<li class="ed" data-i="${i}" style="grid-template-columns:1fr"><b>#${i + 1} – ${esc(l.name)}</b>${by}${vid}</li>`;
     if (edit) return `<li class="ed" data-i="${i}"><label>Rank<input id="r${i}" data-k="rank" type="number" min="1" max="${L.length}" value="${i + 1}"></label><label>Level<input id="n${i}" data-k="name" maxlength="60" value="${esc(l.name)}"></label>${by}<label class="w">Published by<input id="c${i}" data-k="creator" maxlength="40" value="${esc(l.creator)}"></label><label class="w">Level ID<input id="d${i}" data-k="gid" inputmode="numeric" value="${esc(l.gid)}"></label><label class="w">Difficulty<select id="f${i}" data-k="diff">${opt(l.diff)}</select></label>${vid}<div class="ac"><button class="b ghost" data-a="up" aria-label="Move ${esc(l.name)} up"${i ? '' : ' disabled'}>▲</button><button class="b ghost" data-a="down" aria-label="Move ${esc(l.name)} down"${i < L.length - 1 ? '' : ' disabled'}>▼</button><button class="b bad" data-a="del" aria-label="Remove ${esc(l.name)}">Remove</button></div></li>`;
-    return `<li><a class="row" href="#level-${slug(l.name)}">${art(l)}<div><div class="nm">#${i + 1} – ${esc(l.name)}</div><div class="by">${l.creator ? `published by ${esc(l.creator)}` : 'publisher not set'}</div><div class="pts">${pts(i)} point${pts(i) === 1 ? '' : 's'}${l.by.length ? ` · first beaten by ${esc(l.by[0])}` : ''}</div></div></a></li>`;
-  }).join('');
+    return `<li><a class="row" href="#level-${slug(l.name)}">${art(l)}<div><div class="nm">#${i + 1} – ${esc(l.name)}</div><div class="by">${l.creator ? `published by ${esc(l.creator)}` : 'publisher not set'}</div><div class="pts">${i >= CAP ? 'Legacy' : `${pts(i)} point${pts(i) === 1 ? '' : 's'}`}${l.by.length ? ` · first beaten by ${esc(l.by[0])}` : ''}</div></div></a></li>`;
+  }).map((h, j) => cut(j) + h).join('');
   if (edit && full() && !$('an')) $('addbox').innerHTML = `<form class="ed add"><label>Rank<input id="ar" type="number" min="1" value="1"></label><label>New level<input id="an" maxlength="60" required></label><label class="w">Beaten by<input id="ab" placeholder="Otto, Cam"></label><label class="w">Published by<input id="ac" maxlength="40"></label><label class="w">Level ID<input id="ad" inputmode="numeric"></label><label class="w">Difficulty<select id="af">${opt()}</select></label><label class="w">Video link<input id="av" placeholder="https://"></label><div class="ac"><button class="b">Add level</button></div></form>`;
   if (!edit) $('addbox').innerHTML = '';
   $('save').hidden = !edit; $('un').disabled = $('ok').disabled = !undo.length;
@@ -103,7 +109,7 @@ function draw() {
 
 function levelPage(l, i) {
   const lk = (j, t, n) => L[j] ? `<a href="#level-${slug(L[j].name)}" aria-label="${n}: ${esc(L[j].name)}">${t}</a>` : '', y = ytId(l.video);
-  return `<div class="box"><div class="ti">${lk(i - 1, '‹', 'Previous')}<h1>#${i + 1} – ${esc(l.name)}</h1>${lk(i + 1, '›', 'Next')}</div><p class="sub">${[l.creator && `published by ${esc(l.creator)}`, l.by.length && `first beaten by <a href="#player-${slug(l.by[0])}">${esc(l.by[0])}</a>`].filter(Boolean).join(', ')}</p>${y ? `<iframe class="yt" src="https://www.youtube-nocookie.com/embed/${y}" title="${esc(l.name)} showcase" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>` : art(l, 'big')}<dl class="facts">${l.gid ? `<div><dt>Level ID</dt><dd>${esc(l.gid)}</dd></div>` : ''}${l.diff ? `<div><dt>In-game difficulty</dt><dd>${esc(l.diff)} Demon</dd></div>` : ''}<div><dt>Points</dt><dd>${pts(i)}</dd></div></dl>${link(l.video) ? `<a class="b vid" href="${esc(l.video)}" target="_blank" rel="noopener">${y ? 'Open on YouTube' : 'Watch the showcase'}</a>` : ''}</div>
+  return `<div class="box"><div class="ti">${lk(i - 1, '‹', 'Previous')}<h1>#${i + 1} – ${esc(l.name)}</h1>${lk(i + 1, '›', 'Next')}</div><p class="sub">${[l.creator && `published by ${esc(l.creator)}`, l.by.length && `first beaten by <a href="#player-${slug(l.by[0])}">${esc(l.by[0])}</a>`].filter(Boolean).join(', ')}</p>${y ? `<iframe class="yt" src="https://www.youtube-nocookie.com/embed/${y}" title="${esc(l.name)} showcase" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>` : art(l, 'big')}<dl class="facts">${l.gid ? `<div><dt>Level ID</dt><dd>${esc(l.gid)}</dd></div>` : ''}${l.diff ? `<div><dt>In-game difficulty</dt><dd>${esc(l.diff)} Demon</dd></div>` : ''}<div><dt>Points</dt><dd>${i >= CAP ? '0 (legacy)' : pts(i)}</dd></div></dl>${link(l.video) ? `<a class="b vid" href="${esc(l.video)}" target="_blank" rel="noopener">${y ? 'Open on YouTube' : 'Watch the showcase'}</a>` : ''}</div>
 <div class="box"><h2 class="rh">Records</h2>${l.by.length ? `<p class="rh">${l.by.length} ${l.by.length === 1 ? 'person has' : 'people have'} beaten this demon</p><table><tr><th>Order</th><th>Player</th><th>Progress</th></tr>${l.by.map((p, j) => `<tr><td>${j + 1}</td><td><a href="#player-${slug(p)}">${esc(p)}</a></td><td>100%</td></tr>`).join('')}</table>` : '<p class="rh">Nobody has beaten this one yet.</p>'}</div>`;
 }
 function statsPage(k) {
@@ -142,8 +148,8 @@ function route() {
     : k === 'login-id' ? '<div class="box"><h2 class="rh">That\'s the Client ID, not the secret</h2><p class="rh">The owner needs to copy the Client Secret from Discord into Cloudflare.</p></div>'
     : k === 'login-setup' ? '<div class="box"><h2 class="rh">Login isn\'t set up yet</h2><p class="rh">The owner still has to add the Discord keys.</p></div>' : '';
   $('home').hidden = !!html; $('page').innerHTML = html;
-  const cur = stats ? 't2' : k === 'mods' ? 't3' : k === 'account' ? '' : 't1';
-  for (const t of ['t1', 't2', 't3']) $(t).setAttribute('aria-current', t === cur ? 'page' : 'false');
+  const cur = stats ? 't2' : k === 'mods' ? 't3' : k === 'account' ? '' : !edit && (k === 'legacy' || i >= CAP) ? 't4' : 't1';
+  for (const t of ['t1', 't2', 't3', 't4']) $(t).setAttribute('aria-current', t === cur ? 'page' : 'false');
   if (view !== null && view !== k && !(stats && /^(stats|player-)/.test(view))) scrollTo(0, 0);
   view = k;
 }
